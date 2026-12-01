@@ -1,0 +1,38 @@
+name: RC6 compatibility update
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rc6-compatibility.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  replace-rom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and replace ROM
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          p = Path("Willemon-Pirate-Cove-RC5.gba")
+          data = p.read_bytes()
+          before = "4bb12615846d7f29955891f14fdf7524a3fadf3df7ec65a084191b5d63c3746c"
+          after = "3232429f04d90a9bf34b0e2a8472cca34451a13b7d4463b3d0d27302768d6964"
+          h = lambda x: hashlib.sha256(x).hexdigest()
+          if h(data) == after:
+              print("RC6 already installed")
+          else:
+              assert h(data) == before, "Unexpected source ROM; refusing replacement"
+              fixed = bytes.fromhex("7f0000") + data[3:]
+              assert h(fixed) == after
+              p.write_bytes(fixed)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Willemon-Pirate-Cove-RC5.gba
+          if ! git diff --cached --quiet; then
+            git commit -m "Replace RC5 download with verified RC6 compatibility build"
+            git push origin HEAD:main
+          fi
